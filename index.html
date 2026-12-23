@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Midnight Bloom</title>
+
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background:#030611;
+  overflow:hidden;
+  font-family:Georgia,serif;
+}
+
+canvas {
+  display:block;
+  width:100vw;
+  height:100vh;
+}
+
+.message {
+  position:fixed;
+  top:10%;
+  width:100%;
+  text-align:center;
+  color:#fff0cf;
+  font-size:clamp(22px,5vw,42px);
+  letter-spacing:5px;
+  text-shadow:0 0 15px #e7aaff, 0 0 30px #d88bff;
+  opacity:0;
+  animation:appear 3s ease 2s forwards;
+  pointer-events:none;
+}
+
+.hint {
+  position:fixed;
+  bottom:25px;
+  width:100%;
+  text-align:center;
+  color:#a9b4d2;
+  font:12px Arial;
+  letter-spacing:3px;
+  opacity:.65;
+  pointer-events:none;
+}
+
+@keyframes appear {
+  to { opacity:1; }
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="sky"></canvas>
+<div class="message">HAPPY BIRTHDAY WITCH</div>
+<div class="hint">TOUCH ANYWHERE TO CREATE MAGIC</div>
+
+<script>
+const canvas = document.getElementById("sky");
+const ctx = canvas.getContext("2d");
+
+let W,H,stars=[],particles=[],rockets=[];
+const colors = [
+  "#ffcf70",
+  "#ff70b7",
+  "#70eaff",
+  "#bd8cff",
+  "#a7ffce",
+  "#ffffff"
+];
+
+function resize(){
+  W=canvas.width=innerWidth*devicePixelRatio;
+  H=canvas.height=innerHeight*devicePixelRatio;
+  ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+  W=innerWidth; H=innerHeight;
+
+  stars=Array.from({length:130},()=>({
+    x:Math.random()*W,
+    y:Math.random()*H,
+    r:Math.random()*1.5,
+    a:Math.random()
+  }));
+}
+addEventListener("resize",resize);
+resize();
+
+function launch(x=Math.random()*W,y=H*0.5){
+  const startX=x+(Math.random()-.5)*100;
+
+  rockets.push({
+    x:startX,
+    y:H+10,
+    tx:x,
+    ty:y,
+    speed:5+Math.random()*3,
+    trail:[]
+  });
+}
+
+function explode(x,y){
+  const color=colors[Math.floor(Math.random()*colors.length)];
+  const pattern=Math.floor(Math.random()*4);
+  const count=pattern===2?110:85;
+
+  // Main explosion
+  for(let i=0;i<count;i++){
+    let angle=Math.PI*2*i/count;
+    let speed=2+Math.random()*3;
+
+    // Flower-shaped petals
+    if(pattern===0){
+      speed*=.65+Math.abs(Math.sin(angle*7))*.9;
+    }
+
+    // Spiral explosion
+    if(pattern===1){
+      angle+=i*.035;
+    }
+
+    // Willow-style falling sparks
+    if(pattern===2){
+      speed*=1.4;
+    }
+
+    particles.push({
+      x,y,
+      vx:Math.cos(angle)*speed,
+      vy:Math.sin(angle)*speed,
+      life:1,
+      decay:.005+Math.random()*.008,
+      color,
+      size:1+Math.random()*2,
+      gravity:pattern===2?.075:.035,
+      glow:true
+    });
+  }
+
+  // Inner golden starburst
+  for(let i=0;i<35;i++){
+    const angle=Math.random()*Math.PI*2;
+    const speed=Math.random()*2+1;
+
+    particles.push({
+      x,y,
+      vx:Math.cos(angle)*speed,
+      vy:Math.sin(angle)*speed,
+      life:1,
+      decay:.012,
+      color:"#ffe9a6",
+      size:1.5,
+      gravity:.025,
+      glow:true
+    });
+  }
+}
+
+function drawStars(){
+  for(const s of stars){
+    s.a+=(Math.random()-.5)*.04;
+    s.a=Math.max(.15,Math.min(1,s.a));
+
+    ctx.globalAlpha=s.a;
+    ctx.fillStyle="#d9e8ff";
+    ctx.beginPath();
+    ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha=1;
+}
+
+function animate(){
+  // Soft transparent overlay creates natural trails
+  ctx.fillStyle="rgba(3,6,17,0.19)";
+  ctx.fillRect(0,0,W,H);
+
+  drawStars();
+
+  // Rockets
+  for(let i=rockets.length-1;i>=0;i--){
+    const r=rockets[i];
+
+    r.trail.push({x:r.x,y:r.y});
+    if(r.trail.length>10) r.trail.shift();
+
+    r.x+=(r.tx-r.x)*.055;
+    r.y-=r.speed;
+
+    r.trail.forEach((p,j)=>{
+      ctx.globalAlpha=j/r.trail.length;
+      ctx.fillStyle="#ffdca1";
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,2,0,Math.PI*2);
+      ctx.fill();
+    });
+
+    ctx.globalAlpha=1;
+    ctx.shadowBlur=15;
+    ctx.shadowColor="#ffdca1";
+    ctx.fillStyle="#fff4d6";
+    ctx.beginPath();
+    ctx.arc(r.x,r.y,3,0,Math.PI*2);
+    ctx.fill();
+    ctx.shadowBlur=0;
+
+    if(r.y<=r.ty+5){
+      explode(r.x,r.y);
+      rockets.splice(i,1);
+    }
+  }
+
+  // Explosion particles
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i];
+
+    p.x+=p.vx;
+    p.y+=p.vy;
+    p.vx*=.985;
+    p.vy*=.985;
+    p.vy+=p.gravity;
+    p.life-=p.decay;
+
+    if(p.life<=0){
+      particles.splice(i,1);
+      continue;
+    }
+
+    ctx.globalAlpha=p.life;
+    ctx.fillStyle=p.color;
+
+    if(p.glow){
+      ctx.shadowBlur=12*p.life;
+      ctx.shadowColor=p.color;
+    }
+
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,p.size*p.life,0,Math.PI*2);
+    ctx.fill();
+    ctx.shadowBlur=0;
+  }
+
+  ctx.globalAlpha=1;
+  requestAnimationFrame(animate);
+}
+
+// Automatic fireworks show
+function show(){
+  launch(
+    W*.2+Math.random()*W*.6,
+    H*.18+Math.random()*H*.4
+  );
+
+  setTimeout(show,650+Math.random()*850);
+}
+
+canvas.addEventListener("pointerdown",e=>{
+  launch(e.clientX,e.clientY);
+});
+
+animate();
+setTimeout(show,500);
+
+</script>
+</body>
+</html>
